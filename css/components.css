@@ -69,8 +69,6 @@
 .toast-action {
   color: var(--bg);
   font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 /* SHEET */

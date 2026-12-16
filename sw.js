@@ -1,5 +1,5 @@
 // Cache version
-const CACHE_NAME = "mazzio-v0.1.2";
+const CACHE_NAME = "mazzio-v0.1.3";
 
 // Core files needed to render the app: if these fail, the install fails
 const CORE_ASSETS = [
