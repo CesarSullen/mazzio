@@ -51,11 +51,11 @@
   align-items: center;
   gap: 16px;
   max-width: 420px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  background: #f4f4f6;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--accent);
   box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
-  color: #19191c;
+  color: var(--bg);
   font-size: 15px;
   font-weight: 600;
   pointer-events: auto;
@@ -67,8 +67,10 @@
 }
 
 .toast-action {
-  color: #7a5c00;
+  color: var(--bg);
   font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* SHEET */
