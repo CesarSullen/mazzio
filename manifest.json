@@ -1,0 +1,29 @@
+{
+  "name": "Mazzio",
+  "short_name": "Mazzio",
+  "description": "Tus recetas de cocina, con ingredientes que se ajustan a las raciones.",
+  "lang": "es",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#19191c",
+  "theme_color": "#19191c",
+  "categories": ["food", "lifestyle"],
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "./assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/app/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nueva receta",
+      "short_name": "Nueva",
+      "url": "./#/new",
+      "icons": [{ "src": "./assets/app/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
