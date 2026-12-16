@@ -26,7 +26,7 @@ test("every listed file exists", () => {
 });
 
 test("every script, style, icon and font is cached", () => {
-  const expected = [...walk("js", ".js"), ...walk("css", ".css"), ...walk("assets/icons", ".svg"), ...walk("assets/app", ".png"), ...walk("typography", ".woff2")];
+  const expected = [...walk("js", ".js"), ...walk("css", ".css"), ...walk("assets/icons", ".svg"), ...walk("assets/opengraph", ".png"), ...walk("typography", ".woff2")];
   for (const path of expected) assert.ok(listed.includes(path), `missing ${path}`);
 });
 

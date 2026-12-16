@@ -1,5 +1,5 @@
 // Cache version
-const CACHE_NAME = "mazzio-v0.1.3";
+const CACHE_NAME = "mazzio-v0.2.0";
 
 // Core files needed to render the app: if these fail, the install fails
 const CORE_ASSETS = [
@@ -82,10 +82,10 @@ const EXTRA_ASSETS = [
   "./assets/icons/user-circle.svg",
   "./assets/icons/users.svg",
   "./assets/icons/x.svg",
-  "./assets/app/apple-touch-icon.png",
-  "./assets/app/icon-192.png",
-  "./assets/app/icon-512-maskable.png",
-  "./assets/app/icon-512.png",
+  "./assets/opengraph/apple-touch-icon.png",
+  "./assets/opengraph/favicon.png",
+  "./assets/opengraph/icon-192.png",
+  "./assets/opengraph/icon-512.png",
   "./typography/source-serif-4-650.woff2",
 ];
 

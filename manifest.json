@@ -1,4 +1,5 @@
 {
+  "id": "/mazzio/",
   "name": "Mazzio",
   "short_name": "Mazzio",
   "description": "Tus recetas de cocina, con ingredientes que se ajustan a las raciones.",
@@ -12,18 +13,24 @@
   "background_color": "#19191c",
   "theme_color": "#19191c",
   "categories": ["food", "lifestyle"],
+  "launch_handler": { "client_mode": "focus-existing" },
   "prefer_related_applications": false,
+  "related_applications": [],
   "icons": [
-    { "src": "./assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "./assets/app/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "./assets/opengraph/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/opengraph/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/opengraph/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "./assets/screenshots/mobile.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Tu recetario en el móvil" },
+    { "src": "./assets/screenshots/desktop.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Tu recetario en escritorio" }
   ],
   "shortcuts": [
     {
       "name": "Nueva receta",
       "short_name": "Nueva",
       "url": "./#/new",
-      "icons": [{ "src": "./assets/app/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "./assets/opengraph/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
