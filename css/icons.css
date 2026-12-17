@@ -9,6 +9,10 @@
   mask: var(--icon) center / contain no-repeat;
 }
 
+.icon-arrow-up-right {
+  --icon: url("../assets/icons/arrow-up-right.svg");
+}
+
 .icon-arrows-clockwise {
   --icon: url("../assets/icons/arrows-clockwise.svg");
 }

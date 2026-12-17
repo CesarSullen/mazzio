@@ -2,8 +2,13 @@ import { API_BASE_URL } from "./config.js";
 import { getToken, isExpiring, refreshSession, expireSession } from "./session.js";
 
 const NETWORK_ERROR = "No hay conexión con el servidor";
+// A request that hangs gives up, and the wait is long enough for a server that is waking up
+const TIMEOUT_MS = 30000;
+const UPLOAD_TIMEOUT_MS = 60000;
 
-async function send(path, options, isRetry = false) {
+async function send(path, options, { isRetry = false, timeout = TIMEOUT_MS } = {}) {
+  // Offline there is nothing to wait for
+  if (!navigator.onLine) throw new Error(NETWORK_ERROR);
   if (isExpiring()) await refreshSession();
   const token = getToken();
 
@@ -12,13 +17,14 @@ async function send(path, options, isRetry = false) {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...options.headers },
+      signal: AbortSignal.timeout(timeout),
     });
   } catch {
     throw new Error(NETWORK_ERROR);
   }
 
   if (response.status === 401 && token) {
-    if (!isRetry && (await refreshSession())) return send(path, options, true);
+    if (!isRetry && (await refreshSession())) return send(path, options, { isRetry: true, timeout });
     expireSession();
   }
   return response;
@@ -42,7 +48,7 @@ export async function apiFetch(path, { method = "GET", body } = {}) {
 }
 
 export async function apiUpload(path, formData) {
-  const response = await send(path, { method: "POST", body: formData });
+  const response = await send(path, { method: "POST", body: formData }, { timeout: UPLOAD_TIMEOUT_MS });
   if (!response.ok) throw await fail(response);
   return response.json();
 }

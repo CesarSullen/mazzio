@@ -1,5 +1,5 @@
 import { h, icon, toast, openMenu, openSheet, slugify, downloadText } from "../ui.js";
-import { getRecipe, copyToMine, removeRecipe, restoreRecipe, saveRecipe, reportRecipe } from "../api.js";
+import { getRecipe, peekRecipe, copyToMine, removeRecipe, restoreRecipe, saveRecipe, reportRecipe } from "../api.js";
 import { isLoggedIn } from "../session.js";
 import { parseIngredient, renderIngredient, renderStep } from "../recipe/ingredient.js";
 import { formatDuration, serializeMarkdown } from "../recipe/markdown.js";
@@ -39,13 +39,73 @@ function ingredientRow(parsed, view) {
   );
 }
 
-export async function detailView(outlet, id) {
-  const found = await getRecipe(id);
-  if (!found) {
-    outlet.append(h("div", { class: "view" }, h("p", { class: "empty" }, "No se encontró la receta."), h("a", { class: "btn btn-accent", href: "#/feed" }, "Volver al feed")));
-    return;
+function missingView(outlet) {
+  outlet.replaceChildren(h("div", { class: "view" }, h("p", { class: "empty" }, "No se encontró la receta."), h("a", { class: "btn btn-accent", href: "#/feed" }, "Volver al feed")));
+}
+
+function loadingView(outlet) {
+  outlet.replaceChildren(
+    h(
+      "article",
+      { class: "view view-detail" },
+      h("div", { class: "hero" }, h("div", { class: "hero-photo hero-photo-empty" }, icon("fork-knife")), h("button", { class: "hero-button hero-back", type: "button", "aria-label": "Volver", onClick: () => goBack("/") }, icon("caret-left"))),
+      h("div", { class: "detail-body detail-skeleton", "aria-hidden": "true" }, h("div", { class: "skeleton-line skeleton-title" }), h("div", { class: "skeleton-line" }), h("div", { class: "skeleton-line skeleton-short" })),
+    ),
+  );
+}
+
+function failedView(outlet, message, retry) {
+  outlet.replaceChildren(
+    h("div", { class: "view" }, h("p", { class: "empty" }, message), h("button", { class: "btn btn-accent btn-block", type: "button", onClick: retry }, "Reintentar"), h("a", { class: "btn btn-ghost btn-block", href: "#/" }, "Ir a mi recetario")),
+  );
+}
+
+// Opens from what is saved when there is a copy, and checks with the server while the recipe is being read
+export function detailView(outlet, id) {
+  let alive = true;
+  let teardown = () => {};
+
+  const mount = (found) => {
+    teardown();
+    teardown = () => {};
+    if (!found) return missingView(outlet);
+    outlet.replaceChildren();
+    teardown = buildDetail(outlet, found);
+  };
+
+  async function load() {
+    loadingView(outlet);
+    try {
+      const found = await getRecipe(id);
+      if (alive) mount(found);
+    } catch (error) {
+      if (alive) failedView(outlet, error.message, load);
+    }
   }
 
+  const saved = peekRecipe(id);
+  if (!saved) {
+    load();
+  } else {
+    mount(saved);
+    if (navigator.onLine) {
+      getRecipe(id)
+        .then((fresh) => {
+          if (!alive) return;
+          if (!fresh) mount(null);
+          else if (fresh.recipe.updatedAt !== saved.recipe.updatedAt) mount(fresh);
+        })
+        .catch(() => {});
+    }
+  }
+
+  return () => {
+    alive = false;
+    teardown();
+  };
+}
+
+function buildDetail(outlet, found) {
   const { recipe, owned } = found;
   const view = { factor: 1, system: getSettings().units === "original" ? null : getSettings().units };
   const parsedGroups = recipe.ingredients.map((group) => ({ title: group.title, items: group.items.map(parseIngredient) }));
@@ -53,7 +113,7 @@ export async function detailView(outlet, id) {
   const ingredientsHost = h("div", { class: "ingredient-groups" });
   const stepsHost = h("div", { class: "step-groups" });
   const servingsText = h("span", { class: "meta-servings" });
-  const popover = h("div", { class: "popover", hidden: true });
+  const popover = h("div", { class: "popover", role: "dialog", "aria-label": "Ajustar cantidades" });
   const meta = h("div", { class: "meta" });
 
   function draw() {
@@ -71,7 +131,9 @@ export async function detailView(outlet, id) {
     }
   }
 
-  function drawPopover() {
+  // Built once, so the slider keeps its place and the selection can animate
+  const systems = [];
+  function buildPopover() {
     const slider = h("input", {
       class: "slider",
       type: "range",
@@ -94,12 +156,15 @@ export async function detailView(outlet, id) {
     });
     paint();
 
-    const systemRow = (system, badge, text) =>
-      h("button", { class: "popover-row", type: "button", onClick: () => {
+    const systemRow = (system, badgeText, text) => {
+      const badge = h("span", { class: "badge" }, badgeText);
+      systems.push([system, badge]);
+      return h("button", { class: "popover-row", type: "button", onClick: () => {
         view.system = view.system === system ? null : system;
-        drawPopover();
+        paintSystems();
         draw();
-      } }, h("span", { class: `badge${view.system === system ? " badge-on" : ""}` }, badge), h("span", {}, text));
+      } }, badge, h("span", {}, text));
+    };
 
     popover.replaceChildren(
       h("div", { class: "popover-top" }, slider, label),
@@ -107,6 +172,11 @@ export async function detailView(outlet, id) {
       systemRow("metric", "M", "Convertir a métrico"),
       systemRow("us", "US", "Convertir a estándar (US)"),
     );
+    paintSystems();
+  }
+
+  function paintSystems() {
+    systems.forEach(([system, badge]) => badge.classList.toggle("badge-on", view.system === system));
   }
 
   function metaChip(iconName, text, onClick) {
@@ -115,18 +185,17 @@ export async function detailView(outlet, id) {
   }
 
   let toggle = null;
-  const closePopover = () => {
-    popover.hidden = true;
-    toggle?.setAttribute("aria-expanded", "false");
+  const isOpen = () => popover.classList.contains("popover-open");
+  const setPopover = (open) => {
+    popover.classList.toggle("popover-open", open);
+    toggle?.setAttribute("aria-expanded", String(open));
   };
   const togglePopover = (event) => {
     toggle = event.currentTarget;
-    popover.hidden = !popover.hidden;
-    toggle.setAttribute("aria-expanded", String(!popover.hidden));
-    if (!popover.hidden) drawPopover();
+    setPopover(!isOpen());
   };
   const closeOnOutside = (event) => {
-    if (!popover.hidden && !event.target.closest(".meta-wrap")) closePopover();
+    if (isOpen() && !event.target.closest(".meta-wrap")) setPopover(false);
   };
   document.addEventListener("pointerdown", closeOnOutside);
 
@@ -238,6 +307,7 @@ export async function detailView(outlet, id) {
     ),
   );
 
+  buildPopover();
   draw();
 
   return () => document.removeEventListener("pointerdown", closeOnOutside);

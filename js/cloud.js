@@ -1,9 +1,12 @@
 import { apiFetch, apiUpload, apiBlob, apiBeaconDelete } from "./http.js";
 import { filterRecipes, tagCounts } from "./recipe/filter.js";
+import * as cache from "./cache.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // How long a deleted recipe can still be brought back
 const UNDO_MS = 6500;
+// Within this time a saved copy is used as it is, without asking the server again
+const FRESH_MS = 20000;
 
 // Server recipes use null where the screens expect empty text
 function fromApi(recipe) {
@@ -12,37 +15,118 @@ function fromApi(recipe) {
 
 const pendingDeletes = new Map();
 
-let feedTags = [];
+const baseTags = () => cache.readFeed(cache.BASE_FEED)?.tags ?? [];
+
+// A failure with no status means the server was not reached, so the saved copy can answer
+const unreachable = (error) => error.status === undefined;
+
+const isFresh = (entry) => entry && Date.now() - entry.at < FRESH_MS;
+
+export function peekFeed({ q = "", tag = "" } = {}) {
+  const entry = cache.readFeed(cache.feedKey(q, tag));
+  if (entry) return { recipes: entry.recipes, tags: baseTags(), next: entry.next };
+  if (!q.trim() && !tag) return null;
+  const base = cache.readFeed(cache.BASE_FEED);
+  if (!base) return null;
+  // Until the server answers, the filter runs over the page that is already here
+  return { recipes: filterRecipes(base.recipes, { q, tag }), tags: baseTags(), next: null, provisional: true };
+}
 
 export async function getFeed({ q = "", tag = "", before = "" } = {}) {
+  const key = cache.feedKey(q, tag);
+  const entry = before ? null : cache.readFeed(key);
+  if (isFresh(entry)) return { recipes: entry.recipes, tags: baseTags(), next: entry.next };
+
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
   if (tag) params.set("tag", tag);
   if (before) params.set("before", before);
   const query = params.size ? `?${params}` : "";
 
-  const data = await apiFetch(`/recipes${query}`);
+  let data;
+  try {
+    data = await apiFetch(`/recipes${query}`);
+  } catch (error) {
+    if (entry && unreachable(error)) return { recipes: entry.recipes, tags: baseTags(), next: entry.next, offline: true };
+    throw error;
+  }
   const recipes = data.items.map(fromApi);
+  const next = data.next ?? null;
+
+  if (before) {
+    const current = cache.readFeed(key);
+    if (current?.next === before) cache.writeFeed(key, { ...current, recipes: [...current.recipes, ...recipes], next });
+    return { recipes, tags: baseTags(), next };
+  }
   // Chips come from the unfiltered first page, so they do not vanish while filtering
-  if (!q.trim() && !tag && !before) feedTags = tagCounts(recipes);
-  return { recipes, tags: feedTags, next: data.next };
+  const tags = !q.trim() && !tag ? tagCounts(recipes) : baseTags();
+  cache.writeFeed(key, { at: Date.now(), recipes, next, tags });
+  return { recipes, tags, next };
+}
+
+function shapeMine(list, filters) {
+  const mine = list.filter((recipe) => !pendingDeletes.has(recipe.id));
+  return { recipes: filterRecipes(mine, filters), tags: tagCounts(mine) };
+}
+
+export function peekMine(filters) {
+  const entry = cache.readMine();
+  return entry ? shapeMine(entry.recipes, filters) : null;
+}
+
+let mineRequest = null;
+
+function fetchMine() {
+  mineRequest ??= apiFetch("/recipes/mine")
+    .then((data) => {
+      const list = data.items.map(fromApi);
+      cache.writeMine(list);
+      return list;
+    })
+    .finally(() => {
+      mineRequest = null;
+    });
+  return mineRequest;
 }
 
 export async function getMine(filters) {
-  const data = await apiFetch("/recipes/mine");
-  const mine = data.items.map(fromApi).filter((recipe) => !pendingDeletes.has(recipe.id));
-  return { recipes: filterRecipes(mine, filters), tags: tagCounts(mine) };
+  const entry = cache.readMine();
+  if (isFresh(entry)) return shapeMine(entry.recipes, filters);
+  try {
+    return shapeMine(await fetchMine(), filters);
+  } catch (error) {
+    if (entry && unreachable(error)) return { ...shapeMine(entry.recipes, filters), offline: true };
+    throw error;
+  }
+}
+
+export function peekRecipe(id) {
+  if (!UUID.test(id) || pendingDeletes.has(id)) return null;
+  const recipe = cache.findRecipe(id);
+  return recipe ? { recipe, owned: recipe.owned } : null;
 }
 
 export async function getRecipe(id) {
   if (!UUID.test(id) || pendingDeletes.has(id)) return null;
   try {
     const recipe = fromApi(await apiFetch(`/recipes/${id}`));
+    cache.rememberRecipe(recipe);
     return { recipe, owned: recipe.owned };
   } catch (error) {
-    if (error.status === 404) return null;
+    if (error.status === 404) {
+      cache.forget(id);
+      return null;
+    }
+    const saved = unreachable(error) ? peekRecipe(id) : null;
+    if (saved) return saved;
     throw error;
   }
+}
+
+// Loads the lists in the background, so the tabs open with data already in place
+export function warmCache() {
+  getMine({}).catch(() => {});
+  getFeed({}).catch(() => {});
 }
 
 async function dataUrlToBlob(url) {
@@ -77,7 +161,9 @@ export async function saveRecipe(recipe) {
   };
   const existing = UUID.test(recipe.id ?? "");
   try {
-    return fromApi(await apiFetch(existing ? `/recipes/${recipe.id}` : "/recipes", { method: existing ? "PUT" : "POST", body }));
+    const saved = fromApi(await apiFetch(existing ? `/recipes/${recipe.id}` : "/recipes", { method: existing ? "PUT" : "POST", body }));
+    cache.upsertMine(saved);
+    return saved;
   } catch (error) {
     // The photo is already stored, so it is discarded when the recipe is rejected
     if (photos.uploaded) apiFetch("/upload", { method: "DELETE", body: { imageUrl: photos.imageUrl, thumbUrl: photos.thumbUrl || null } }).catch(() => {});
@@ -95,6 +181,7 @@ async function commitDelete(id) {
 // The real delete waits for the undo window, so the photos are still there if it is undone
 export async function removeRecipe(id) {
   pendingDeletes.set(id, setTimeout(() => commitDelete(id), UNDO_MS));
+  cache.forget(id);
 }
 
 export async function restoreRecipe(recipe) {
@@ -102,6 +189,7 @@ export async function restoreRecipe(recipe) {
   if (timer) {
     clearTimeout(timer);
     pendingDeletes.delete(recipe.id);
+    cache.upsertMine(recipe);
     return recipe;
   }
   return saveRecipe({ ...recipe, id: undefined });
@@ -117,7 +205,9 @@ export function flushPendingDeletes() {
 }
 
 export async function copyToMine(id) {
-  return fromApi(await apiFetch(`/recipes/${id}/save`, { method: "POST" }));
+  const copy = fromApi(await apiFetch(`/recipes/${id}/save`, { method: "POST" }));
+  cache.upsertMine(copy);
+  return copy;
 }
 
 export async function reportRecipe(id, reason = "") {

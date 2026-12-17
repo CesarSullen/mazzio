@@ -36,6 +36,17 @@
   color: var(--text-soft);
 }
 
+.btn-danger {
+  background: var(--berry);
+  box-shadow: var(--berry-shadow);
+  color: #fff;
+  text-shadow: 0 1px 0 rgb(90 10 5 / 45%);
+}
+
+.btn-danger:active {
+  box-shadow: var(--berry-pressed);
+}
+
 .btn-small {
   min-height: 36px;
   padding: 0 16px;
@@ -219,6 +230,11 @@
   animation: pop 0.18s var(--ease) both;
 }
 
+.menu-out {
+  animation: pop-out 0.15s ease-in both;
+  pointer-events: none;
+}
+
 .menu-item {
   display: flex;
   align-items: center;
@@ -262,7 +278,25 @@
   color: var(--text-soft);
   font-size: 15px;
   font-weight: 600;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), transform 0.15s var(--ease), box-shadow 0.2s var(--ease);
+  transition: color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+
+.chip {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The yolk is a layer that fades in, a gradient cannot be animated directly */
+.chip::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--yolk);
+  box-shadow: var(--yolk-shadow);
+  content: "";
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
 }
 
 .chip:active {
@@ -270,9 +304,11 @@
 }
 
 .chip-on {
-  background: var(--yolk);
-  box-shadow: var(--yolk-shadow);
   color: var(--on-accent);
+}
+
+.chip-on::before {
+  opacity: 1;
 }
 
 /* RECIPE GRID */
@@ -292,8 +328,22 @@
 
 .card {
   display: block;
-  animation: rise 0.5s var(--ease) both;
-  animation-delay: calc(var(--i) * 45ms);
+}
+
+/* Cards only slide in the first time a list is drawn, not when it comes back from saved data */
+.is-entering .card,
+.is-entering .row {
+  animation: rise 0.4s var(--ease) both;
+  animation-delay: calc(var(--i) * 35ms);
+}
+
+.grid,
+.list {
+  transition: opacity 0.2s var(--ease);
+}
+
+.is-loading {
+  opacity: 0.55;
 }
 
 .card-media {
@@ -386,8 +436,6 @@
   gap: 14px;
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
-  animation: rise 0.5s var(--ease) both;
-  animation-delay: calc(var(--i) * 45ms);
   transition: opacity 0.15s var(--ease);
 }
 
@@ -510,6 +558,13 @@
   }
 }
 
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -627,6 +682,8 @@
 
 .sheet-actions .btn {
   flex: 1;
+  padding: 0 12px;
+  white-space: nowrap;
 }
 
 /* SKELETON */

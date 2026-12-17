@@ -206,8 +206,18 @@
   border-radius: 22px;
   background: var(--surface-raised);
   box-shadow: var(--edge), var(--float);
+  opacity: 0;
+  transform: scale(0.94);
   transform-origin: top left;
-  animation: pop 0.2s var(--ease) both;
+  visibility: hidden;
+  transition: opacity 0.18s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s;
+}
+
+.popover-open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 @media (min-width: 768px) {
@@ -317,13 +327,32 @@
   font-size: 18px;
   font-weight: 800;
   text-box: trim-both cap alphabetic;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: color 0.2s var(--ease);
+}
+
+.badge {
+  position: relative;
+  isolation: isolate;
+}
+
+.badge::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--yolk);
+  box-shadow: var(--yolk-shadow);
+  content: "";
+  opacity: 0;
+  transition: opacity 0.2s var(--ease);
 }
 
 .badge-on {
-  background: var(--yolk);
-  box-shadow: var(--yolk-shadow);
   color: var(--on-accent);
+}
+
+.badge-on::before {
+  opacity: 1;
 }
 
 .detail-description {
@@ -399,6 +428,8 @@
 }
 
 .check {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex: none;
   align-items: center;
@@ -406,13 +437,32 @@
   width: 24px;
   height: 24px;
   margin-top: 3px;
-  border: 2px solid var(--line-strong);
   border-radius: 50%;
   background: var(--well);
-  box-shadow: var(--sink);
+  box-shadow: var(--sink), inset 0 0 0 2px var(--line-strong);
   color: transparent;
   font-size: 14px;
-  transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease), transform 0.15s var(--ease), box-shadow 0.2s var(--ease);
+  transition: color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+
+/* No border here, a transparent one would let the gradient repeat around the edge */
+.check::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--yolk);
+  box-shadow: var(--yolk-shadow);
+  content: "";
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 0.2s var(--ease), transform 0.25s var(--ease);
+}
+
+.check .icon {
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.15s var(--ease), transform 0.25s var(--ease);
 }
 
 .check:active {
@@ -420,10 +470,17 @@
 }
 
 .check[aria-pressed="true"] {
-  border-color: transparent;
-  background: var(--yolk);
-  box-shadow: var(--yolk-shadow);
   color: var(--on-accent);
+}
+
+.check[aria-pressed="true"]::before {
+  opacity: 1;
+  transform: none;
+}
+
+.check[aria-pressed="true"] .icon {
+  opacity: 1;
+  transform: none;
 }
 
 .ingredient-text {
@@ -551,7 +608,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: rgb(27 23 19 / 72%);
+  background: rgb(21 20 19 / 72%);
   color: #fff;
 }
 
@@ -726,6 +783,7 @@
 }
 
 .segmented {
+  position: relative;
   display: flex;
   padding: 4px;
   border-radius: 14px;
@@ -733,19 +791,31 @@
   box-shadow: var(--sink);
 }
 
+.segment-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--count, 3));
+  border-radius: 10px;
+  background: var(--yolk);
+  box-shadow: var(--yolk-shadow);
+  transform: translateX(calc(var(--index, 0) * 100%));
+  transition: transform 0.32s var(--ease);
+}
+
 .segment {
+  position: relative;
   flex: 1;
   height: 40px;
   border-radius: 10px;
   color: var(--text-soft);
   font-size: 15px;
   font-weight: 600;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  transition: color 0.2s var(--ease);
 }
 
 .segment-on {
-  background: var(--yolk);
-  box-shadow: var(--yolk-shadow);
   color: var(--on-accent);
 }
 
@@ -757,7 +827,8 @@
 
 .settings-row {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
   padding: 14px 16px;
   border-radius: 14px;
   background: var(--surface);
@@ -765,8 +836,50 @@
   font-size: 17px;
 }
 
+.settings-name {
+  flex: none;
+  font-weight: 600;
+}
+
 .settings-value {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-list {
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--raise);
+}
+
+.settings-list .settings-row {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.settings-list .settings-row + .settings-row {
+  border-top: 1px solid var(--line);
+}
+
+.settings-link {
+  transition: background-color 0.15s var(--ease);
+}
+
+.settings-link .settings-name {
+  flex: 1;
+}
+
+.settings-link .icon {
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.settings-link:active {
+  background: var(--well);
 }
 
 /* AUTH */
@@ -932,13 +1045,21 @@
   padding: 0 0 4px;
 }
 
-.settings-email {
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .hero-photo {
   view-transition-name: recipe-photo;
+}
+
+/* DETAIL LOADING */
+.detail-skeleton {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.detail-skeleton .skeleton-line {
+  margin-top: 14px;
+}
+
+.skeleton-title {
+  width: 80%;
+  height: 34px;
+  border-radius: 10px;
 }

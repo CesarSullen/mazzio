@@ -1,5 +1,5 @@
 import { h, icon, toast, openSheet, debounce } from "../ui.js";
-import { getFeed, getMine, copyToMine } from "../api.js";
+import { getFeed, getMine, peekFeed, peekMine, copyToMine } from "../api.js";
 import { formatDuration } from "../recipe/markdown.js";
 import { importMarkdownFiles } from "../import.js";
 import { navigate } from "../router.js";
@@ -7,9 +7,21 @@ import { openLinkSheet } from "../import-link.js";
 import { isLoggedIn } from "../session.js";
 
 const KINDS = {
-  feed: { title: "Feed", load: getFeed, empty: "Todavía no hay recetas publicadas.", emptyFiltered: "No hay recetas con esos filtros." },
-  mine: { title: "Mi recetario", load: getMine, empty: "Tu recetario está vacío. Escribe una receta o importa archivos Markdown.", emptyFiltered: "No hay recetas con esos filtros." },
+  feed: { title: "Feed", load: getFeed, peek: peekFeed, empty: "Todavía no hay recetas publicadas.", emptyFiltered: "No hay recetas con esos filtros." },
+  mine: { title: "Mi recetario", load: getMine, peek: peekMine, empty: "Tu recetario está vacío. Escribe una receta o importa archivos Markdown.", emptyFiltered: "No hay recetas con esos filtros." },
 };
+
+// The offline notice shows once, and again after the connection comes back
+let offlineNoticed = false;
+window.addEventListener("online", () => {
+  offlineNoticed = false;
+});
+
+function noticeOffline() {
+  if (offlineNoticed) return;
+  offlineNoticed = true;
+  toast("Sin conexión. Mostrando lo guardado", { duration: 2500 });
+}
 
 // Search text and tag stay when you come back from a recipe.
 const filters = { feed: { q: "", tag: "" }, mine: { q: "", tag: "" } };
@@ -167,7 +179,7 @@ const skeletons = (kind) =>
 export function listView(kind) {
   const config = KINDS[kind];
 
-  return async function render(outlet) {
+  return function render(outlet) {
     const state = filters[kind];
     const locked = kind === "feed" && !isLoggedIn();
     const grid = h("div", { class: kind === "mine" ? "list" : "grid" });
@@ -201,39 +213,81 @@ export function listView(kind) {
     let requestId = 0;
     let next = null;
     let loadingMore = false;
+    let tags = [];
+    // What is on screen, to skip drawing the same thing twice
+    let drawn = "";
 
+    const signature = (data) => `${data.recipes.map((recipe) => `${recipe.id}.${recipe.updatedAt}`).join(",")}|${data.tags.join(",")}|${data.next ?? ""}`;
+
+    // Chips are only rebuilt when the tags change, otherwise the selected one just moves
+    function paintChips() {
+      const key = tags.join("\n");
+      if (chips.dataset.tags !== key) {
+        chips.dataset.tags = key;
+        chips.replaceChildren(
+          ...tags.map((tag) =>
+            h("button", { class: "chip", type: "button", "data-tag": tag, onClick: () => {
+              state.tag = state.tag === tag ? "" : tag;
+              refresh();
+            } }, tag),
+          ),
+        );
+      }
+      chips.hidden = tags.length === 0;
+      chips.querySelectorAll(".chip").forEach((chip) => {
+        const on = chip.dataset.tag === state.tag;
+        chip.classList.toggle("chip-on", on);
+        chip.setAttribute("aria-pressed", String(on));
+      });
+    }
+
+    function draw(data, { animate }) {
+      next = data.next ?? null;
+      tags = data.tags;
+      paintChips();
+      const filtered = state.q || state.tag;
+      grid.classList.toggle("is-entering", animate);
+      grid.replaceChildren(
+        ...(data.recipes.length
+          ? data.recipes.map((recipe, index) => card(recipe, index, kind))
+          : [h("p", { class: "empty" }, filtered ? config.emptyFiltered : config.empty)]),
+      );
+      drawn = signature(data);
+      watchEnd();
+    }
+
+    // Shows what is already saved right away and then checks with the server in the background
     async function refresh() {
       const mine = ++requestId;
-      if (!grid.children.length) grid.replaceChildren(...skeletons(kind));
+      const query = { q: state.q, tag: state.tag };
+      paintChips();
+
+      const saved = config.peek(query);
+      const usable = Boolean(saved) && (saved.recipes.length > 0 || !saved.provisional);
+      if (usable) {
+        if (signature(saved) !== drawn) draw(saved, { animate: false });
+        grid.classList.remove("is-loading");
+      } else if (!drawn) {
+        grid.replaceChildren(...skeletons(kind));
+      } else {
+        grid.classList.add("is-loading");
+      }
+
       let data;
       try {
-        data = await config.load({ q: state.q, tag: state.tag });
+        data = await config.load(query);
       } catch (error) {
         if (mine !== requestId) return;
+        grid.classList.remove("is-loading");
+        if (usable) return noticeOffline();
+        drawn = "";
         grid.replaceChildren(h("div", { class: "empty" }, h("p", {}, error.message), h("button", { class: "btn btn-ghost btn-small", type: "button", onClick: refresh }, "Reintentar")));
         return;
       }
       if (mine !== requestId) return;
-      const { recipes, tags } = data;
-      next = data.next ?? null;
-
-      chips.replaceChildren(
-        ...tags.map((tag) =>
-          h("button", { class: `chip${state.tag === tag ? " chip-on" : ""}`, type: "button", "aria-pressed": String(state.tag === tag), onClick: () => {
-            state.tag = state.tag === tag ? "" : tag;
-            refresh();
-          } }, tag),
-        ),
-      );
-      chips.hidden = tags.length === 0;
-
-      const filtered = state.q || state.tag;
-      grid.replaceChildren(
-        ...(recipes.length
-          ? recipes.map((recipe, index) => card(recipe, index, kind))
-          : [h("p", { class: "empty" }, filtered ? config.emptyFiltered : config.empty)]),
-      );
-      watchEnd();
+      grid.classList.remove("is-loading");
+      if (data.offline) noticeOffline();
+      if (signature(data) !== drawn) draw(data, { animate: !usable });
     }
 
     async function loadMore() {
@@ -243,6 +297,9 @@ export function listView(kind) {
         const data = await config.load({ q: state.q, tag: state.tag, before: next });
         next = data.next ?? null;
         grid.append(...data.recipes.map((recipe, index) => card(recipe, index, kind)));
+        // The saved copy now holds every page, so it matches what is on screen
+        const saved = config.peek({ q: state.q, tag: state.tag });
+        if (saved) drawn = signature(saved);
       } catch (error) {
         toast(error.message);
       } finally {
@@ -261,9 +318,21 @@ export function listView(kind) {
     search.addEventListener("input", debounce(() => {
       state.q = search.value;
       refresh();
-    }, 140));
+    }, kind === "mine" ? 60 : 250));
 
-    await refresh();
-    return () => observer.disconnect();
+    // Back in the app or back online, the list checks for news without redrawing what did not change
+    const revalidate = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) refresh();
+    };
+    window.addEventListener("online", revalidate);
+    document.addEventListener("visibilitychange", revalidate);
+
+    refresh();
+    return () => {
+      requestId++;
+      observer.disconnect();
+      window.removeEventListener("online", revalidate);
+      document.removeEventListener("visibilitychange", revalidate);
+    };
   };
 }

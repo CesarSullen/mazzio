@@ -9,16 +9,16 @@
 
 /* TOKENS */
 :root {
-  --bg: #1b1713;
-  --well: #14110e;
-  --surface: #272220;
-  --surface-raised: #322c28;
-  --line: #342e29;
-  --line-strong: #463e37;
-  --text: #f8f2e8;
-  --text-soft: #e4dac9;
-  --muted: #a79d8d;
-  --placeholder: #756c60;
+  --bg: #151413;
+  --well: #0e0d0c;
+  --surface: #201e1c;
+  --surface-raised: #2a2826;
+  --line: #2b2927;
+  --line-strong: #3c3936;
+  --text: #f6f4f0;
+  --text-soft: #dedad2;
+  --muted: #a39e96;
+  --placeholder: #726e67;
   --accent: #ffa31a;
   --on-accent: #2b1500;
   --danger: #ff7a6b;
@@ -28,10 +28,13 @@
   --sink: inset 0 2px 5px rgb(0 0 0 / 50%), inset 0 -1px 0 rgb(255 255 255 / 5%);
   --edge: inset 0 1px 0 rgb(255 255 255 / 8%);
   --float: 0 12px 32px rgb(0 0 0 / 50%);
-  --empty-glow: #3d332a;
-  --glass-photo: rgb(27 23 19 / 62%);
+  --empty-glow: #34302b;
+  --glass-photo: rgb(21 20 19 / 62%);
   --yolk-shadow: inset 0 1.5px 0 rgb(255 255 255 / 55%), inset 0 -3px 6px rgb(160 60 0 / 35%), 0 3px 10px rgb(255 140 0 / 28%), 0 1px 2px rgb(0 0 0 / 40%);
   --yolk-pressed: inset 0 3px 7px rgb(150 55 0 / 55%), 0 1px 1px rgb(0 0 0 / 30%);
+  --berry: radial-gradient(ellipse 70% 45% at 32% 18%, rgb(255 255 255 / 40%), transparent 70%), linear-gradient(180deg, #f4604f 0%, #d6402f 55%, #b82c1e 100%);
+  --berry-shadow: inset 0 1.5px 0 rgb(255 255 255 / 40%), inset 0 -3px 6px rgb(90 10 5 / 40%), 0 3px 10px rgb(214 64 47 / 28%), 0 1px 2px rgb(0 0 0 / 40%);
+  --berry-pressed: inset 0 3px 7px rgb(90 10 5 / 60%), 0 1px 1px rgb(0 0 0 / 30%);
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: "Source Serif 4", "Iowan Old Style", Georgia, serif;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -54,6 +57,7 @@
     --muted: #857a69;
     --placeholder: #a89d8b;
     --accent: #d97800;
+    --danger: #d6402f;
     --raise: inset 0 1px 0 rgb(255 255 255 / 90%), 0 1px 2px rgb(90 60 20 / 18%), 0 6px 14px rgb(90 60 20 / 10%);
     --sink: inset 0 2px 5px rgb(90 60 20 / 22%), inset 0 -1px 0 rgb(255 255 255 / 80%);
     --edge: inset 0 1px 0 rgb(255 255 255 / 90%);
@@ -129,6 +133,48 @@ img {
 
 [hidden] {
   display: none !important;
+}
+
+/* APP FEEL */
+html,
+body {
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html {
+  overscroll-behavior-y: contain;
+}
+
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
+a,
+img,
+button {
+  -webkit-user-drag: none;
+}
+
+img {
+  pointer-events: none;
+}
+
+input,
+textarea,
+.detail-title,
+.detail-description,
+.ingredient-text,
+.step-text,
+.notes {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 :focus-visible {

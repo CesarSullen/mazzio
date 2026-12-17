@@ -6,8 +6,8 @@ import { editorView } from "./views/editor.js";
 import { settingsView } from "./views/settings.js";
 import { authView, startRecovery } from "./views/auth.js";
 import { readAuthRedirect } from "./auth.js";
-import { setSession, EXPIRED_EVENT } from "./session.js";
-import { flushPendingDeletes } from "./api.js";
+import { setSession, EXPIRED_EVENT, SESSION_EVENT } from "./session.js";
+import { flushPendingDeletes, warmCache } from "./api.js";
 import { toast } from "./ui.js";
 import { watchServiceWorker } from "./sw-update.js";
 import { APP_NAME } from "./config.js";
@@ -50,6 +50,13 @@ window.addEventListener(EXPIRED_EVENT, () => {
 });
 window.addEventListener("pagehide", flushPendingDeletes);
 
+// Nothing in the app is dragged out of place, links and icons included
+document.addEventListener("dragstart", (event) => event.preventDefault());
+
+// Lists load in the background after signing in and when the connection comes back
+window.addEventListener(SESSION_EVENT, warmCache);
+window.addEventListener("online", warmCache);
+
 // A confirmation, Google or recovery link brings the session back in the URL hash
 const redirect = readAuthRedirect();
 if (redirect?.type === "session") setSession(redirect.session);
@@ -61,6 +68,8 @@ startRouter(routes, outlet, (path) => {
   if (index !== -1) links.forEach((link, i) => (i === index ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current")));
   app.classList.toggle("app-reading", /^\/(recipe|edit|new|login)/.test(path));
 });
+
+warmCache();
 
 watchServiceWorker({
   onUpdate: (apply) => toast("Hay una versión nueva", { duration: 10000, action: { label: "Actualizar", onClick: apply } }),

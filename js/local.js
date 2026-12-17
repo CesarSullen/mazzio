@@ -32,14 +32,22 @@ export function removeLocalMany(ids) {
   store(load().filter((recipe) => !ids.includes(recipe.id)));
 }
 
-export async function getMine(filters) {
+export function peekMine(filters) {
   const mine = load();
   return { recipes: filterRecipes(mine, filters), tags: tagCounts(mine) };
 }
 
-export async function getRecipe(id) {
+export function peekRecipe(id) {
   const recipe = load().find((item) => item.id === id);
   return recipe ? { recipe, owned: true } : null;
+}
+
+export async function getMine(filters) {
+  return peekMine(filters);
+}
+
+export async function getRecipe(id) {
+  return peekRecipe(id);
 }
 
 export async function saveRecipe(recipe) {

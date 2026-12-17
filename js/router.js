@@ -1,3 +1,5 @@
+import { h } from "./ui.js";
+
 const scrollByPath = new Map();
 let currentPath = null;
 let cleanup = null;
@@ -43,7 +45,13 @@ export function startRouter(routes, outlet, onChange) {
       cleanup?.();
       cleanup = null;
       outlet.replaceChildren();
-      cleanup = (await view(outlet, ...params)) ?? null;
+      try {
+        cleanup = (await view(outlet, ...params)) ?? null;
+      } catch (error) {
+        // A screen that fails must not leave a blank page
+        console.error(error);
+        outlet.replaceChildren(h("div", { class: "view" }, h("p", { class: "empty" }, "No se pudo abrir esta pantalla."), h("a", { class: "btn btn-accent", href: "#/" }, "Ir a mi recetario")));
+      }
       window.scrollTo(0, scrollByPath.get(path) ?? 0);
     }, currentPath !== null);
 

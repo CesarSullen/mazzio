@@ -7,6 +7,8 @@ PWA para guardar recetas de cocina. Los ingredientes se ajustan a las raciones y
 - Sin cuenta, las recetas se guardan en este dispositivo (`localStorage`, clave `recetas:mine`).
 - Con cuenta se ve el feed, se guardan recetas de otras personas como copia propia y todo queda en la nube.
 - Al iniciar sesión se ofrece subir las recetas que había en el dispositivo.
+- Con cuenta, la app guarda en el dispositivo una copia de tu recetario, de la primera página del feed y de las últimas recetas abiertas. Las pantallas abren al instante y se pueden leer sin conexión. La copia se revisa en segundo plano y se borra al cerrar sesión.
+- Las fotos se guardan al verlas por primera vez, hasta 150. Crear, editar o borrar recetas necesita conexión.
 - Se importa desde archivos Markdown o desde el enlace de una receta (solo con cuenta) y se exporta a Markdown.
 
 ## Configuración

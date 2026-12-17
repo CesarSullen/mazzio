@@ -96,10 +96,14 @@ export function openMenu(anchor, items) {
     ),
   );
 
+  let closing = false;
   const close = () => {
-    backdrop.remove();
-    menu.remove();
+    if (closing) return;
+    closing = true;
     document.removeEventListener("keydown", onKey);
+    backdrop.remove();
+    menu.classList.add("menu-out");
+    setTimeout(() => menu.remove(), 160);
   };
   const onKey = (event) => {
     if (event.key === "Escape") close();

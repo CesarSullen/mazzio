@@ -1,5 +1,5 @@
 // Cache version
-const CACHE_NAME = "mazzio-v0.3.0";
+const CACHE_NAME = "mazzio-v0.4.0";
 
 // Core files needed to render the app: if these fail, the install fails
 const CORE_ASSETS = [
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   "./js/api.js",
   "./js/app.js",
   "./js/auth.js",
+  "./js/cache.js",
   "./js/cloud.js",
   "./js/compress.js",
   "./js/config.js",
@@ -40,6 +41,7 @@ const CORE_ASSETS = [
 
 // Images and fonts are best effort, one missing file must not block the update
 const EXTRA_ASSETS = [
+  "./assets/icons/arrow-up-right.svg",
   "./assets/icons/arrows-clockwise.svg",
   "./assets/icons/book-open-text.svg",
   "./assets/icons/bookmark-simple.svg",
@@ -89,6 +91,11 @@ const EXTRA_ASSETS = [
   "./typography/source-serif-4-650.woff2",
 ];
 
+// Recipe photos live in the storage of the backend, they are kept after the first view to show up offline
+const IMAGE_CACHE = "mazzio-images";
+const MAX_IMAGES = 150;
+const PHOTO_PATH = "/storage/v1/object/public/recipe-images/";
+
 // Max time to wait for the network before giving up
 const NETWORK_TIMEOUT = 6000;
 
@@ -113,7 +120,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+      await Promise.all(keys.filter((key) => key !== CACHE_NAME && key !== IMAGE_CACHE).map((key) => caches.delete(key)));
       await self.clients.claim();
     })(),
   );
@@ -130,11 +137,36 @@ async function fetchWithTimeout(request) {
   }
 }
 
-// Cache first for this site only, the API and Supabase always go to the network
+// Photos never change under the same name, so the saved copy always wins
+async function photoResponse(request) {
+  const cache = await caches.open(IMAGE_CACHE);
+  const cached = await cache.match(request.url);
+  if (cached) return cached;
+
+  try {
+    // Asking with CORS gives a readable response, an opaque one would count for far more space
+    const response = await fetch(request.url, { mode: "cors", credentials: "omit" });
+    if (response.ok) {
+      await cache.put(request.url, response.clone());
+      const saved = await cache.keys();
+      await Promise.all(saved.slice(0, Math.max(0, saved.length - MAX_IMAGES)).map((old) => cache.delete(old)));
+    }
+    return response;
+  } catch {
+    return Response.error();
+  }
+}
+
+// Cache first for this site and for recipe photos, the API and Supabase data always go to the network
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (url.pathname.startsWith(PHOTO_PATH)) {
+    event.respondWith(photoResponse(request));
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     (async () => {

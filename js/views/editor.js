@@ -1,5 +1,5 @@
 import { h, icon, toast, debounce } from "../ui.js";
-import { getRecipe, saveRecipe } from "../api.js";
+import { getRecipe, peekRecipe, saveRecipe } from "../api.js";
 import { parseIngredient, renderIngredient } from "../recipe/ingredient.js";
 import { parseDuration, formatDuration } from "../recipe/markdown.js";
 import { groupsToText, textToGroups } from "../recipe/groups.js";
@@ -30,9 +30,17 @@ function field(label, control, hint) {
 export async function editorView(outlet, id) {
   let existing = null;
   if (id) {
-    const found = await getRecipe(id);
+    let found = peekRecipe(id);
+    let failure = "";
+    if (!found) {
+      try {
+        found = await getRecipe(id);
+      } catch (error) {
+        failure = error.message;
+      }
+    }
     if (!found?.owned) {
-      outlet.append(h("div", { class: "view" }, h("p", { class: "empty" }, "No se encontró la receta."), h("a", { class: "btn btn-accent", href: "#/" }, "Ir a mi recetario")));
+      outlet.append(h("div", { class: "view" }, h("p", { class: "empty" }, failure || "No se encontró la receta."), h("a", { class: "btn btn-accent", href: "#/" }, "Ir a mi recetario")));
       return;
     }
     existing = found.recipe;
