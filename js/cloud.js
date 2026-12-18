@@ -32,10 +32,10 @@ export function peekFeed({ q = "", tag = "" } = {}) {
   return { recipes: filterRecipes(base.recipes, { q, tag }), tags: baseTags(), next: null, provisional: true };
 }
 
-export async function getFeed({ q = "", tag = "", before = "" } = {}) {
+export async function getFeed({ q = "", tag = "", before = "", force = false } = {}) {
   const key = cache.feedKey(q, tag);
   const entry = before ? null : cache.readFeed(key);
-  if (isFresh(entry)) return { recipes: entry.recipes, tags: baseTags(), next: entry.next };
+  if (!force && isFresh(entry)) return { recipes: entry.recipes, tags: baseTags(), next: entry.next };
 
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
@@ -91,7 +91,7 @@ function fetchMine() {
 
 export async function getMine(filters) {
   const entry = cache.readMine();
-  if (isFresh(entry)) return shapeMine(entry.recipes, filters);
+  if (!filters?.force && isFresh(entry)) return shapeMine(entry.recipes, filters);
   try {
     return shapeMine(await fetchMine(), filters);
   } catch (error) {
@@ -220,4 +220,32 @@ export async function importFromUrl(url) {
 
 export function fetchRemoteImage(url) {
   return apiBlob("/import/image", { url });
+}
+
+// Shared links open without an account, so these two never need a session
+export async function getShared(token) {
+  return fromApi(await apiFetch(`/share/${encodeURIComponent(token)}`));
+}
+
+export async function copySharedToMine(token) {
+  const copy = fromApi(await apiFetch(`/share/${encodeURIComponent(token)}/save`, { method: "POST" }));
+  cache.upsertMine(copy);
+  return copy;
+}
+
+function markShared(id, shared) {
+  const found = peekRecipe(id);
+  if (found) cache.upsertMine({ ...found.recipe, shared });
+}
+
+// The same link comes back every time until it is stopped
+export async function createShareLink(id) {
+  const { url } = await apiFetch(`/recipes/${id}/share`, { method: "POST" });
+  markShared(id, true);
+  return url;
+}
+
+export async function stopSharing(id) {
+  await apiFetch(`/recipes/${id}/share`, { method: "DELETE" });
+  markShared(id, false);
 }

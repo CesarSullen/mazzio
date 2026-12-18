@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="white" cx="40%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#fffdf7"/>
+      <stop offset="0.7" stop-color="#f7edd6"/>
+      <stop offset="1" stop-color="#e3d2aa"/>
+    </radialGradient>
+    <radialGradient id="yolk" cx="38%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#ffd24d"/>
+      <stop offset="0.55" stop-color="#ffa51a"/>
+      <stop offset="1" stop-color="#e86f00"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#5a3a00" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <path filter="url(#shadow)" fill="url(#white)" stroke="#d9c79b" stroke-width="0.8" d="M31 5c7-1 13 3 17 8 6 1 11 6 11 13 0 5-2 8-5 11 2 5 1 11-4 15-4 4-10 5-15 3-4 3-11 3-16-1-6-3-9-9-7-15-4-4-5-11-1-16 3-4 7-5 10-5 2-7 5-12 10-13Z"/>
+  <circle cx="35" cy="33" r="11.5" fill="url(#yolk)"/>
+  <circle cx="35" cy="33" r="11.5" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.8"/>
+  <ellipse cx="31" cy="28" rx="4.2" ry="2.4" fill="#ffffff" fill-opacity="0.55" transform="rotate(-30 31 28)"/>
+</svg>

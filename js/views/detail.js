@@ -1,7 +1,8 @@
 import { h, icon, toast, openMenu, openSheet, slugify, downloadText } from "../ui.js";
-import { getRecipe, peekRecipe, copyToMine, removeRecipe, restoreRecipe, saveRecipe, reportRecipe } from "../api.js";
+import { getRecipe, peekRecipe, copyToMine, removeRecipe, restoreRecipe, saveRecipe, reportRecipe, getShared, copySharedToMine, createShareLink, stopSharing } from "../api.js";
 import { isLoggedIn } from "../session.js";
 import { parseIngredient, renderIngredient, renderStep } from "../recipe/ingredient.js";
+import { anchorFactor } from "../recipe/anchor.js";
 import { formatDuration, serializeMarkdown } from "../recipe/markdown.js";
 import { getSettings } from "../settings.js";
 import { navigate, goBack, refresh } from "../router.js";
@@ -17,7 +18,7 @@ function hostOf(url) {
   }
 }
 
-function ingredientRow(parsed, view) {
+function ingredientRow(parsed, view, onAnchor) {
   const part = renderIngredient(parsed, view);
   return h(
     "li",
@@ -30,7 +31,7 @@ function ingredientRow(parsed, view) {
     h(
       "span",
       { class: "ingredient-text" },
-      part.quantity ? h("strong", {}, `${part.quantity}${part.unit ? ` ${part.unit}` : ""}`) : null,
+      part.quantity ? h("button", { class: "ingredient-quantity", type: "button", "aria-label": `Ajustar según ${part.name}`, onClick: () => onAnchor(parsed) }, `${part.quantity}${part.unit ? ` ${part.unit}` : ""}`) : null,
       part.quantity ? " " : null,
       part.name,
       part.note ? " " : null,
@@ -105,6 +106,36 @@ export function detailView(outlet, id) {
   };
 }
 
+function unavailableView(outlet) {
+  outlet.replaceChildren(h("div", { class: "view view-status" }, h("p", { class: "empty" }, "Este enlace ya no está disponible."), h("a", { class: "btn btn-accent btn-block", href: "#/" }, "Ir a mi recetario")));
+}
+
+// A recipe shared by link opens without an account and cannot be edited
+export function sharedView(outlet, token) {
+  let alive = true;
+  let teardown = () => {};
+
+  async function load() {
+    loadingView(outlet);
+    try {
+      const recipe = await getShared(token);
+      if (!alive) return;
+      outlet.replaceChildren();
+      teardown = buildDetail(outlet, { recipe, owned: false, shareToken: token });
+    } catch (error) {
+      if (!alive) return;
+      if (error.status === 404) unavailableView(outlet);
+      else failedView(outlet, error.message, load);
+    }
+  }
+
+  load();
+  return () => {
+    alive = false;
+    teardown();
+  };
+}
+
 // Shows the small thumbnail first and sharpens into the full photo once it has loaded
 function heroPhoto(recipe) {
   const photo = h("img", { class: "hero-photo", src: recipe.thumbUrl || recipe.imageUrl, alt: "", decoding: "async" });
@@ -123,8 +154,8 @@ function heroPhoto(recipe) {
 }
 
 function buildDetail(outlet, found) {
-  const { recipe, owned } = found;
-  const view = { factor: 1, system: getSettings().units === "original" ? null : getSettings().units };
+  const { recipe, owned, shareToken } = found;
+  const view = { factor: 1, anchor: null, system: getSettings().units === "original" ? null : getSettings().units };
   const parsedGroups = recipe.ingredients.map((group) => ({ title: group.title, items: group.items.map(parseIngredient) }));
 
   const ingredientsHost = h("div", { class: "ingredient-groups" });
@@ -135,7 +166,7 @@ function buildDetail(outlet, found) {
 
   function draw() {
     ingredientsHost.replaceChildren(
-      ...parsedGroups.map((group) => h("div", { class: "group" }, group.title ? h("h3", { class: "group-title" }, group.title) : null, h("ul", { class: "ingredients" }, group.items.map((item) => ingredientRow(item, view))))),
+      ...parsedGroups.map((group) => h("div", { class: "group" }, group.title ? h("h3", { class: "group-title" }, group.title) : null, h("ul", { class: "ingredients" }, group.items.map((item) => ingredientRow(item, view, openAnchorSheet))))),
     );
     stepsHost.replaceChildren(
       ...recipe.steps.map((group) =>
@@ -147,6 +178,28 @@ function buildDetail(outlet, found) {
       servingsText.textContent = Number.isInteger(scaled) ? String(scaled) : String(Math.round(scaled * 10) / 10).replace(".", ",");
     }
   }
+
+  // Tapping a quantity asks how much of that ingredient there is and scales the rest from it
+  function openAnchorSheet(parsed) {
+    const base = renderIngredient(parsed, { factor: 1 });
+    const input = h("input", { class: "input", type: "text", inputmode: "decimal", placeholder: `${base.quantity}${base.unit ? ` ${base.unit}` : ""}`, enterkeyhint: "done", autocomplete: "off", "aria-label": `Cantidad de ${base.name} que tienes` });
+    const form = h("form", { class: "sheet-body" }, h("p", { class: "sheet-text" }, "Escribe cuánto tienes y el resto de la receta se ajusta."), input, h("button", { class: "btn btn-accent btn-block", type: "submit" }, "Ajustar receta"));
+    const close = openSheet({ title: `Tengo de ${base.name}`, content: form });
+    setTimeout(() => input.focus({ preventScroll: true }), 260);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const result = anchorFactor(parsed, parseIngredient(input.value));
+      if (result.error) return toast(result.error);
+      view.factor = result.factor;
+      view.anchor = { name: base.name.split(" ")[0] };
+      close();
+      paintFactor();
+      draw();
+    });
+  }
+
+  // Set once the popover exists, so the anchor sheet can move the slider
+  let paintFactor = () => {};
 
   // Built once, so the slider keeps its place and the selection can animate
   const systems = [];
@@ -161,16 +214,27 @@ function buildDetail(outlet, found) {
       "aria-label": "Multiplicar cantidades",
     });
     const label = h("span", { class: "slider-value" });
+    const anchorRow = h("button", { class: "popover-row", type: "button", onClick: () => {
+      view.factor = 1;
+      view.anchor = null;
+      paint();
+      draw();
+    } }, h("span", { class: "badge" }, icon("x")), h("span", {}, "Volver a × 1"));
+    const nearest = () => FACTORS.reduce((best, factor, index) => (Math.abs(factor - view.factor) < Math.abs(FACTORS[best] - view.factor) ? index : best), 0);
     const paint = () => {
-      const index = Number(slider.value);
-      view.factor = FACTORS[index];
-      label.textContent = `× ${FACTOR_LABELS[view.factor] ?? view.factor}`;
+      const index = nearest();
+      slider.value = String(index);
+      label.textContent = view.anchor ? `Según ${view.anchor.name}` : `× ${FACTOR_LABELS[view.factor] ?? view.factor}`;
       slider.style.setProperty("--fill", `${(index / (FACTORS.length - 1)) * 100}%`);
+      anchorRow.hidden = !view.anchor;
     };
     slider.addEventListener("input", () => {
+      view.anchor = null;
+      view.factor = FACTORS[Number(slider.value)];
       paint();
       draw();
     });
+    paintFactor = paint;
     paint();
 
     const systemRow = (system, badgeText, text) => {
@@ -185,6 +249,7 @@ function buildDetail(outlet, found) {
 
     popover.replaceChildren(
       h("div", { class: "popover-top" }, slider, label),
+      anchorRow,
       h("div", { class: "popover-line" }),
       systemRow("metric", "M", "Convertir a métrico"),
       systemRow("us", "US", "Convertir a estándar (US)"),
@@ -231,6 +296,8 @@ function buildDetail(outlet, found) {
     const items = owned
       ? [
           { icon: "pencil-simple", label: "Editar", onClick: () => navigate(`/edit/${encodeURIComponent(recipe.id)}`) },
+          isLoggedIn() ? { icon: "share-network", label: "Compartir enlace", onClick: () => shareLink() } : null,
+          isLoggedIn() && recipe.shared ? { icon: "prohibit", label: "Dejar de compartir", onClick: () => unshare() } : null,
           { icon: "file-arrow-down", label: "Exportar Markdown", onClick: () => exportMarkdown() },
           isLoggedIn() ? { icon: recipe.visibility === "public" ? "lock-simple" : "globe-hemisphere-west", label: recipe.visibility === "public" ? "Pasar a privada" : "Publicar en el feed", onClick: () => toggleVisibility() } : null,
           { icon: "trash", label: "Eliminar", danger: true, onClick: () => removeWithUndo() },
@@ -238,7 +305,7 @@ function buildDetail(outlet, found) {
       : [
           { icon: "bookmark-simple", label: "Guardar en mi recetario", onClick: () => saveCopy() },
           { icon: "file-arrow-down", label: "Exportar Markdown", onClick: () => exportMarkdown() },
-          { icon: "flag", label: "Reportar", onClick: () => openReportSheet() },
+          shareToken ? null : { icon: "flag", label: "Reportar", onClick: () => openReportSheet() },
         ];
     openMenu(menuButton, items.filter(Boolean));
   });
@@ -266,9 +333,45 @@ function buildDetail(outlet, found) {
   }
 
   async function saveCopy() {
+    if (shareToken && !isLoggedIn()) {
+      toast("Entra para guardar esta receta", { action: { label: "Entrar", onClick: () => navigate("/login") } });
+      return;
+    }
     try {
-      await copyToMine(recipe.id);
-      toast("Guardada en tu recetario");
+      const copy = shareToken ? await copySharedToMine(shareToken) : await copyToMine(recipe.id);
+      toast("Guardada en tu recetario", shareToken ? { action: { label: "Ver", onClick: () => navigate(`/recipe/${encodeURIComponent(copy.id)}`) } } : undefined);
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function copyLink(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Enlace copiado");
+    } catch {
+      toast(url, { duration: 8000 });
+    }
+  }
+
+  async function shareLink() {
+    try {
+      const url = await createShareLink(recipe.id);
+      recipe.shared = true;
+      if (!navigator.share) return copyLink(url);
+      await navigator.share({ title: recipe.title, url }).catch((error) => {
+        if (error.name !== "AbortError") return copyLink(url);
+      });
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function unshare() {
+    try {
+      await stopSharing(recipe.id);
+      recipe.shared = false;
+      toast("Ya no se comparte");
     } catch (error) {
       toast(error.message);
     }
@@ -304,7 +407,7 @@ function buildDetail(outlet, found) {
     "div",
     { class: "hero" },
     recipe.imageUrl ? heroPhoto(recipe) : h("div", { class: "hero-photo hero-photo-empty" }, icon("fork-knife")),
-    h("button", { class: "hero-button hero-back", type: "button", "aria-label": "Volver", onClick: () => goBack(owned ? "/" : "/feed") }, icon("caret-left")),
+    h("button", { class: "hero-button hero-back", type: "button", "aria-label": "Volver", onClick: () => goBack(owned || shareToken ? "/" : "/feed") }, icon("caret-left")),
     menuButton,
   );
 

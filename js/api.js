@@ -22,6 +22,10 @@ export const removeRecipe = (id) => source().removeRecipe(id);
 export const restoreRecipe = (recipe) => source().restoreRecipe(recipe);
 
 export const copyToMine = (id) => cloud.copyToMine(id);
+export const getShared = (token) => cloud.getShared(token);
+export const copySharedToMine = (token) => cloud.copySharedToMine(token);
+export const createShareLink = (id) => cloud.createShareLink(id);
+export const stopSharing = (id) => cloud.stopSharing(id);
 export const reportRecipe = (id, reason) => cloud.reportRecipe(id, reason);
 export const importFromUrl = (url) => cloud.importFromUrl(url);
 export const fetchRemoteImage = (url) => cloud.fetchRemoteImage(url);

@@ -1,7 +1,7 @@
 import { h, icon } from "./ui.js";
 import { startRouter, navigate } from "./router.js";
 import { listView, openAddSheet } from "./views/list.js";
-import { detailView } from "./views/detail.js";
+import { detailView, sharedView } from "./views/detail.js";
 import { editorView } from "./views/editor.js";
 import { settingsView } from "./views/settings.js";
 import { authView, startRecovery } from "./views/auth.js";
@@ -22,6 +22,7 @@ const routes = [
   [/^\/$/, listView("mine")],
   [/^\/feed$/, listView("feed")],
   [/^\/recipe\/([^/]+)$/, detailView],
+  [/^\/s\/([^/]+)$/, sharedView],
   [/^\/new$/, editorView],
   [/^\/edit\/([^/]+)$/, editorView],
   [/^\/settings$/, settingsView],
@@ -66,7 +67,7 @@ if (redirect?.type === "error") setTimeout(() => toast(redirect.message, { durat
 startRouter(routes, outlet, (path) => {
   const index = TABS.findIndex((tab) => tab.path === path);
   if (index !== -1) links.forEach((link, i) => (i === index ? link.setAttribute("aria-current", "page") : link.removeAttribute("aria-current")));
-  app.classList.toggle("app-reading", /^\/(recipe|edit|new|login)/.test(path));
+  app.classList.toggle("app-reading", /^\/(recipe|edit|new|login|s\/)/.test(path));
 });
 
 warmCache();

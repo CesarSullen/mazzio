@@ -127,15 +127,33 @@ export function formatQuantity(value, { decimal = false } = {}) {
   return String(Math.round(value * 100) / 100).replace(".", ",");
 }
 
+// A fraction a person would write in a recipe, so it is shown as it is
+function isNiceFraction(value) {
+  const fraction = value - Math.floor(value);
+  return FRACTION_LABELS.some(([amount]) => Math.abs(fraction - amount) < 0.02);
+}
+
+// Counted items (eggs, cloves) cannot be split into odd amounts, so they snap to halves
+const snapToHalf = (value) => (isNiceFraction(value) ? value : Math.max(0.5, Math.round(value * 2) / 2));
+
 // Returns the pieces to show for one ingredient: quantity text, unit text, name and note.
 export function renderIngredient(ingredient, { factor = 1, system = null } = {}) {
   const { quantity, quantityMax, unit, unitWord, connector, name, note } = ingredient;
-  if (quantity === null) return { quantity: "", unit: "", name, note };
+  if (quantity === null) return { quantity: "", unit: "", name, note, approx: false };
   const shownName = connector ? `${connector} ${name}` : name;
 
   let low = quantity * factor;
   let high = quantityMax === null ? null : quantityMax * factor;
   let unitText = unitWord;
+
+  let approx = false;
+  if (!unit && factor !== 1) {
+    const snappedLow = snapToHalf(low);
+    const snappedHigh = high === null ? null : snapToHalf(high);
+    approx = snappedLow !== low || (snappedHigh !== null && snappedHigh !== high);
+    low = snappedLow;
+    high = snappedHigh;
+  }
 
   if (unit) {
     const converted = system ? convertQuantity(low, unit, system) : null;
@@ -153,7 +171,7 @@ export function renderIngredient(ingredient, { factor = 1, system = null } = {})
   const decimal = ["g", "kg", "ml", "l"].includes(unitText);
   const format = (value) => formatQuantity(value, { decimal });
   const quantityText = high === null ? format(low) : `${format(low)}-${format(high)}`;
-  return { quantity: quantityText, unit: unitLabel, name: shownName, note };
+  return { quantity: approx ? `≈${quantityText}` : quantityText, unit: unitLabel, name: shownName, note, approx };
 }
 
 // Temperatures inside a step follow the chosen system.

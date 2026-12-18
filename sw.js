@@ -22,11 +22,13 @@ const CORE_ASSETS = [
   "./js/import-link.js",
   "./js/import.js",
   "./js/local.js",
+  "./js/recipe/anchor.js",
   "./js/recipe/filter.js",
   "./js/recipe/groups.js",
   "./js/recipe/ingredient.js",
   "./js/recipe/markdown.js",
   "./js/recipe/units.js",
+  "./js/pull-refresh.js",
   "./js/router.js",
   "./js/session.js",
   "./js/sw-update.js",
@@ -41,6 +43,7 @@ const CORE_ASSETS = [
 
 // Images and fonts are best effort, one missing file must not block the update
 const EXTRA_ASSETS = [
+  "./assets/egg-fried.svg",
   "./assets/icons/arrow-up-right.svg",
   "./assets/icons/arrows-clockwise.svg",
   "./assets/icons/book-open-text.svg",

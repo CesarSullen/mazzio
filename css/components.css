@@ -794,3 +794,50 @@
   animation-duration: 0.38s;
   animation-timing-function: var(--ease);
 }
+
+.morph-miss::view-transition-group(recipe-photo) {
+  animation-duration: 0.2s;
+}
+
+/* PULL TO REFRESH */
+.main.ptr-settling {
+  transition: transform 0.25s var(--ease);
+}
+
+.ptr {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 50%;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.ptr.settling {
+  transition: opacity 0.25s var(--ease), transform 0.25s var(--ease);
+}
+
+.ptr-egg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ptr.refreshing .ptr-egg {
+  animation: ptr-spin 0.9s linear infinite;
+}
+
+@keyframes ptr-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptr.refreshing .ptr-egg {
+    animation: none;
+  }
+}

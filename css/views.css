@@ -429,6 +429,20 @@
   font-weight: 700;
 }
 
+.ingredient-quantity {
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 4px;
+  transition: color 0.2s var(--ease);
+}
+
+.ingredient-quantity:active {
+  color: var(--accent);
+}
+
 .ingredient em {
   color: var(--muted);
 }
@@ -494,7 +508,8 @@
 }
 
 .is-done .ingredient-text,
-.is-done .ingredient-text strong {
+.is-done .ingredient-text strong,
+.is-done .ingredient-quantity {
   color: var(--muted);
   text-decoration: line-through;
 }
@@ -1053,6 +1068,10 @@
 
 .morph-photo .hero-photo {
   view-transition-name: recipe-photo;
+}
+
+.view-status {
+  padding: 0 20px;
 }
 
 /* DETAIL LOADING */

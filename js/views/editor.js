@@ -5,7 +5,7 @@ import { parseDuration, formatDuration } from "../recipe/markdown.js";
 import { groupsToText, textToGroups } from "../recipe/groups.js";
 import { compressImage } from "../compress.js";
 import { takePendingDraft } from "../import.js";
-import { navigate, goBack } from "../router.js";
+import { navigate, goBack, setLeaveGuard } from "../router.js";
 import { isLoggedIn } from "../session.js";
 
 const THUMB_WIDTH = 400;
@@ -45,7 +45,8 @@ export async function editorView(outlet, id) {
     }
     existing = found.recipe;
   }
-  const recipe = existing ?? takePendingDraft() ?? blankRecipe();
+  const pending = existing ? null : takePendingDraft();
+  const recipe = existing ?? pending ?? blankRecipe();
   const draft = { imageUrl: recipe.imageUrl, thumbUrl: recipe.thumbUrl };
 
   const title = h("input", { class: "input", type: "text", value: recipe.title, placeholder: "Nombre de la receta", maxlength: "120", enterkeyhint: "next" });
@@ -142,11 +143,30 @@ export async function editorView(outlet, id) {
         thumbUrl: draft.thumbUrl,
         visibility: visibility.checked ? "public" : "private",
       });
+      setLeaveGuard(null);
       navigate(`/recipe/${encodeURIComponent(saved.id)}`, { replace: true });
     } catch (error) {
       toast(error.message);
       saveButton.disabled = false;
     }
+  }
+
+  // What the form holds right now, to tell whether anything changed
+  const snapshot = () => JSON.stringify([title.value, description.value, servings.value, time.value, tags.value, ingredients.value, steps.value, notes.value, source.value, visibility.checked, draft.imageUrl, draft.thumbUrl]);
+  let initial = "";
+  // An imported draft was never saved, so leaving it loses it even if it was not touched
+  const hasChanges = () => Boolean(pending) || snapshot() !== initial;
+
+  function warnUnsaved(proceed) {
+    toast("Tienes cambios sin guardar", { action: { label: "Descartar", onClick: proceed } });
+  }
+
+  function cancel() {
+    if (!hasChanges()) return goBack("/");
+    warnUnsaved(() => {
+      setLeaveGuard(null);
+      goBack("/");
+    });
   }
 
   const saveButton = h("button", { class: "btn btn-accent btn-small", type: "button", onClick: save }, "Guardar");
@@ -158,7 +178,7 @@ export async function editorView(outlet, id) {
       h(
         "header",
         { class: "editor-header" },
-        h("button", { class: "btn btn-ghost btn-small", type: "button", onClick: () => goBack("/") }, "Cancelar"),
+        h("button", { class: "btn btn-ghost btn-small", type: "button", onClick: cancel }, "Cancelar"),
         h("h1", { class: "editor-title" }, existing ? "Editar receta" : "Nueva receta"),
         saveButton,
       ),
@@ -183,4 +203,11 @@ export async function editorView(outlet, id) {
 
   drawPhoto();
   drawPreview();
+  initial = snapshot();
+  setLeaveGuard((proceed) => {
+    if (!hasChanges()) return true;
+    warnUnsaved(proceed);
+    return false;
+  });
+  return () => setLeaveGuard(null);
 }

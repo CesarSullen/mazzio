@@ -1,5 +1,6 @@
 import { h, icon, toast, openSheet, debounce } from "../ui.js";
 import { getFeed, getMine, peekFeed, peekMine, copyToMine } from "../api.js";
+import { initPullToRefresh } from "../pull-refresh.js";
 import { formatDuration } from "../recipe/markdown.js";
 import { importMarkdownFiles } from "../import.js";
 import { navigate, morphPhoto } from "../router.js";
@@ -57,6 +58,7 @@ function row(recipe, index) {
     {
       class: "row",
       href: `#/recipe/${encodeURIComponent(recipe.id)}`,
+      "data-recipe-id": recipe.id,
       style: { "--i": Math.min(index, 12) },
       onClick: (event) => morphPhoto(event.currentTarget.querySelector(".row-photo")),
     },
@@ -110,6 +112,7 @@ function card(recipe, index, kind) {
     {
       class: "card",
       href: `#/recipe/${encodeURIComponent(recipe.id)}`,
+      "data-recipe-id": recipe.id,
       style: { "--i": Math.min(index, 12) },
       // Names the photo so it can morph into the recipe header
       onClick: (event) => morphPhoto(event.currentTarget.querySelector(".card-photo")),
@@ -257,7 +260,7 @@ export function listView(kind) {
     }
 
     // Shows what is already saved right away and then checks with the server in the background
-    async function refresh({ animate = false } = {}) {
+    async function refresh({ animate = false, force = false } = {}) {
       const mine = ++requestId;
       const query = { q: state.q, tag: state.tag };
       paintChips();
@@ -275,7 +278,7 @@ export function listView(kind) {
 
       let data;
       try {
-        data = await config.load(query);
+        data = await config.load(force ? { ...query, force: true } : query);
       } catch (error) {
         if (mine !== requestId) return;
         grid.classList.remove("is-loading");
@@ -327,8 +330,16 @@ export function listView(kind) {
     window.addEventListener("online", revalidate);
     document.addEventListener("visibilitychange", revalidate);
 
+    // Pulling the page down asks the server again, skipping the recent copy
+    const stopPull = initPullToRefresh({
+      content: outlet,
+      canPull: () => isLoggedIn() && !document.querySelector(".sheet, .menu"),
+      onRefresh: () => refresh({ force: true }),
+    });
+
     refresh();
     return () => {
+      stopPull();
       requestId++;
       observer.disconnect();
       window.removeEventListener("online", revalidate);
