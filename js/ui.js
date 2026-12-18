@@ -91,6 +91,26 @@ function enableSheetDrag(sheet, backdrop, handle, onClose) {
   handle.addEventListener("pointercancel", release);
 }
 
+// On iOS the keyboard does not resize the layout viewport, so the sheet is lifted by hand
+function liftAboveKeyboard(sheet) {
+  const viewport = window.visualViewport;
+  if (!viewport || !phoneQuery.matches) return () => {};
+  const fit = () => {
+    const keyboard = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    sheet.style.bottom = keyboard ? `${keyboard}px` : "";
+    sheet.style.maxHeight = keyboard ? `${viewport.height - 16}px` : "";
+    if (keyboard && window.scrollY) window.scrollTo(0, 0);
+  };
+  const delayedFit = () => setTimeout(fit, 150);
+  viewport.addEventListener("resize", fit);
+  viewport.addEventListener("scroll", fit);
+  sheet.addEventListener("focusin", delayedFit);
+  return () => {
+    viewport.removeEventListener("resize", fit);
+    viewport.removeEventListener("scroll", fit);
+  };
+}
+
 // Bottom sheet on phones, centered dialog on desktop.
 export function openSheet({ title, content }) {
   const backdrop = h("div", { class: "backdrop" });
@@ -104,6 +124,7 @@ export function openSheet({ title, content }) {
     backdrop.classList.add("backdrop-out");
     sheet.classList.add("sheet-out");
     document.removeEventListener("keydown", onKey);
+    stopLifting();
     setTimeout(() => {
       backdrop.remove();
       sheet.remove();
@@ -116,6 +137,7 @@ export function openSheet({ title, content }) {
   document.addEventListener("keydown", onKey);
   document.body.append(backdrop, sheet);
   enableSheetDrag(sheet, backdrop, handle, close);
+  const stopLifting = liftAboveKeyboard(sheet);
   return close;
 }
 

@@ -105,6 +105,23 @@ export function detailView(outlet, id) {
   };
 }
 
+// Shows the small thumbnail first and sharpens into the full photo once it has loaded
+function heroPhoto(recipe) {
+  const photo = h("img", { class: "hero-photo", src: recipe.thumbUrl || recipe.imageUrl, alt: "", decoding: "async" });
+  if (!recipe.thumbUrl || recipe.thumbUrl === recipe.imageUrl) return photo;
+  photo.classList.add("hero-photo-soft");
+  const full = new Image();
+  full.src = recipe.imageUrl;
+  full
+    .decode()
+    .then(() => {
+      photo.src = recipe.imageUrl;
+      photo.classList.remove("hero-photo-soft");
+    })
+    .catch(() => photo.classList.remove("hero-photo-soft"));
+  return photo;
+}
+
 function buildDetail(outlet, found) {
   const { recipe, owned } = found;
   const view = { factor: 1, system: getSettings().units === "original" ? null : getSettings().units };
@@ -197,7 +214,11 @@ function buildDetail(outlet, found) {
   const closeOnOutside = (event) => {
     if (isOpen() && !event.target.closest(".meta-wrap")) setPopover(false);
   };
+  const closeOnEscape = (event) => {
+    if (event.key === "Escape" && isOpen()) setPopover(false);
+  };
   document.addEventListener("pointerdown", closeOnOutside);
+  document.addEventListener("keydown", closeOnEscape);
 
   const host = hostOf(recipe.sourceUrl);
   if (host) meta.append(h("a", { class: "meta-item meta-link", href: recipe.sourceUrl, target: "_blank", rel: "noopener noreferrer" }, icon("link"), h("span", {}, host)));
@@ -282,7 +303,7 @@ function buildDetail(outlet, found) {
   const hero = h(
     "div",
     { class: "hero" },
-    recipe.imageUrl ? h("img", { class: "hero-photo", src: recipe.imageUrl, alt: "", decoding: "async" }) : h("div", { class: "hero-photo hero-photo-empty" }, icon("fork-knife")),
+    recipe.imageUrl ? heroPhoto(recipe) : h("div", { class: "hero-photo hero-photo-empty" }, icon("fork-knife")),
     h("button", { class: "hero-button hero-back", type: "button", "aria-label": "Volver", onClick: () => goBack(owned ? "/" : "/feed") }, icon("caret-left")),
     menuButton,
   );
@@ -310,5 +331,8 @@ function buildDetail(outlet, found) {
   buildPopover();
   draw();
 
-  return () => document.removeEventListener("pointerdown", closeOnOutside);
+  return () => {
+    document.removeEventListener("pointerdown", closeOnOutside);
+    document.removeEventListener("keydown", closeOnEscape);
+  };
 }

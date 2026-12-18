@@ -149,7 +149,7 @@ html {
 }
 
 /* SCROLL LOCK */
-html:has(.sheet, .menu) {
+html:has(.sheet, .menu, .popover-open) {
   overflow: hidden;
 }
 

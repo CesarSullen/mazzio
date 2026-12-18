@@ -225,11 +225,11 @@ export function listView(kind) {
       if (chips.dataset.tags !== key) {
         chips.dataset.tags = key;
         chips.replaceChildren(
-          ...tags.map((tag) =>
+          ...["", ...tags].map((tag) =>
             h("button", { class: "chip", type: "button", "data-tag": tag, onClick: () => {
               state.tag = state.tag === tag ? "" : tag;
               refresh({ animate: true });
-            } }, tag),
+            } }, tag || "Todas"),
           ),
         );
       }
