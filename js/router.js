@@ -6,13 +6,23 @@ let cleanup = null;
 let depth = 0;
 let renderCurrent = null;
 
+const MORPH_CLASS = "morph-photo";
+
+// Names the photo that morphs into the recipe header, only for the transition that needs it.
+// A name with no partner on the other page leaves a ghost of the old photo over the new page.
+export function morphPhoto(photo) {
+  photo?.style.setProperty("view-transition-name", "recipe-photo");
+  document.documentElement.classList.add(MORPH_CLASS);
+}
+
 // The first page is drawn without a transition, there is nothing to animate from.
 function swap(render, animate) {
+  const done = () => document.documentElement.classList.remove(MORPH_CLASS);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!animate || reduced || !document.startViewTransition) return render();
+  if (!animate || reduced || !document.startViewTransition) return Promise.resolve(render()).finally(done);
   const transition = document.startViewTransition(render);
   transition.ready.catch(() => {});
-  transition.finished.catch(() => {});
+  transition.finished.catch(() => {}).then(done);
   return transition.updateCallbackDone;
 }
 

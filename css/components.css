@@ -94,6 +94,7 @@
   inset: 0;
   z-index: 80;
   background: rgb(0 0 0 / 55%);
+  touch-action: none;
   animation: fade-in 0.2s ease-out both;
 }
 
@@ -110,6 +111,7 @@
   max-height: 85dvh;
   padding: 12px 20px 32px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 24px 24px 0 0;
   background: var(--surface-raised);
   box-shadow: var(--edge), 0 -12px 40px rgb(0 0 0 / 35%);
@@ -130,6 +132,10 @@
   }
 }
 
+.sheet.snap-back {
+  transition: transform 0.3s var(--ease);
+}
+
 .sheet-out {
   animation: sheet-out 0.2s ease-in both;
 }
@@ -138,6 +144,10 @@
   .sheet-out {
     animation: sheet-pop-out 0.2s ease-in both;
   }
+}
+
+.sheet-header {
+  touch-action: none;
 }
 
 .sheet-grip {
@@ -214,6 +224,7 @@
   position: fixed;
   inset: 0;
   z-index: 90;
+  touch-action: none;
 }
 
 .menu {
@@ -278,7 +289,7 @@
   color: var(--text-soft);
   font-size: 15px;
   font-weight: 600;
-  transition: color 0.2s var(--ease), transform 0.15s var(--ease);
+  transition: color 0.25s var(--ease), transform 0.15s var(--ease);
 }
 
 .chip {
@@ -296,7 +307,7 @@
   box-shadow: var(--yolk-shadow);
   content: "";
   opacity: 0;
-  transition: opacity 0.2s var(--ease);
+  transition: opacity 0.25s var(--ease);
 }
 
 .chip:active {

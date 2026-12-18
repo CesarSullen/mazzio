@@ -1045,7 +1045,7 @@
   padding: 0 0 4px;
 }
 
-.hero-photo {
+.morph-photo .hero-photo {
   view-transition-name: recipe-photo;
 }
 

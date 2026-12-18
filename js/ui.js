@@ -42,18 +42,65 @@ export function toast(message, { action = null, duration = TOAST_MS } = {}) {
   return dismiss;
 }
 
+const phoneQuery = window.matchMedia("(max-width: 767px)");
+
+// On phones the top of the sheet can be dragged down to close it; a quick flick closes it too.
+function enableSheetDrag(sheet, backdrop, handle, onClose) {
+  let startY = null;
+  let offset = 0;
+  let lastY = 0;
+  let lastTime = 0;
+  let velocity = 0;
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (!phoneQuery.matches) return;
+    startY = lastY = event.clientY;
+    lastTime = event.timeStamp;
+    offset = 0;
+    velocity = 0;
+    handle.setPointerCapture(event.pointerId);
+  });
+
+  handle.addEventListener("pointermove", (event) => {
+    if (startY === null) return;
+    const elapsed = event.timeStamp - lastTime;
+    if (elapsed > 0) velocity = (event.clientY - lastY) / elapsed;
+    lastY = event.clientY;
+    lastTime = event.timeStamp;
+    offset = Math.max(0, event.clientY - startY);
+    sheet.style.transform = `translateY(${offset}px)`;
+    backdrop.style.opacity = String(1 - Math.min(1, offset / sheet.offsetHeight));
+  });
+
+  function release() {
+    if (startY === null) return;
+    startY = null;
+
+    if (offset > 120 || (velocity > 0.5 && offset > 24)) {
+      onClose();
+      return;
+    }
+
+    sheet.classList.add("snap-back");
+    sheet.style.transform = "";
+    backdrop.style.opacity = "";
+    setTimeout(() => sheet.classList.remove("snap-back"), 300);
+  }
+
+  handle.addEventListener("pointerup", release);
+  handle.addEventListener("pointercancel", release);
+}
+
 // Bottom sheet on phones, centered dialog on desktop.
 export function openSheet({ title, content }) {
   const backdrop = h("div", { class: "backdrop" });
-  const sheet = h(
-    "div",
-    { class: "sheet", role: "dialog", "aria-label": title },
-    h("div", { class: "sheet-grip" }),
-    h("h2", { class: "sheet-title" }, title),
-    content,
-  );
+  const handle = h("div", { class: "sheet-header" }, h("div", { class: "sheet-grip" }), h("h2", { class: "sheet-title" }, title));
+  const sheet = h("div", { class: "sheet", role: "dialog", "aria-label": title }, handle, content);
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     backdrop.classList.add("backdrop-out");
     sheet.classList.add("sheet-out");
     document.removeEventListener("keydown", onKey);
@@ -68,6 +115,7 @@ export function openSheet({ title, content }) {
   backdrop.addEventListener("click", close);
   document.addEventListener("keydown", onKey);
   document.body.append(backdrop, sheet);
+  enableSheetDrag(sheet, backdrop, handle, close);
   return close;
 }
 

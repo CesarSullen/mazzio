@@ -148,6 +148,11 @@ html {
   overscroll-behavior-y: contain;
 }
 
+/* SCROLL LOCK */
+html:has(.sheet, .menu) {
+  overflow: hidden;
+}
+
 * {
   scrollbar-width: none;
 }

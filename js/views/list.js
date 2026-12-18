@@ -2,7 +2,7 @@ import { h, icon, toast, openSheet, debounce } from "../ui.js";
 import { getFeed, getMine, peekFeed, peekMine, copyToMine } from "../api.js";
 import { formatDuration } from "../recipe/markdown.js";
 import { importMarkdownFiles } from "../import.js";
-import { navigate } from "../router.js";
+import { navigate, morphPhoto } from "../router.js";
 import { openLinkSheet } from "../import-link.js";
 import { isLoggedIn } from "../session.js";
 
@@ -58,7 +58,7 @@ function row(recipe, index) {
       class: "row",
       href: `#/recipe/${encodeURIComponent(recipe.id)}`,
       style: { "--i": Math.min(index, 12) },
-      onClick: (event) => event.currentTarget.querySelector(".row-photo")?.style.setProperty("view-transition-name", "recipe-photo"),
+      onClick: (event) => morphPhoto(event.currentTarget.querySelector(".row-photo")),
     },
     photo
       ? fadeImage(h("img", { class: "row-photo fade-img", src: photo, alt: "", loading: "lazy", decoding: "async" }))
@@ -112,7 +112,7 @@ function card(recipe, index, kind) {
       href: `#/recipe/${encodeURIComponent(recipe.id)}`,
       style: { "--i": Math.min(index, 12) },
       // Names the photo so it can morph into the recipe header
-      onClick: (event) => event.currentTarget.querySelector(".card-photo")?.style.setProperty("view-transition-name", "recipe-photo"),
+      onClick: (event) => morphPhoto(event.currentTarget.querySelector(".card-photo")),
     },
     h("div", { class: "card-media" }, children),
     h("h2", { class: "card-title" }, recipe.title),
@@ -228,7 +228,7 @@ export function listView(kind) {
           ...tags.map((tag) =>
             h("button", { class: "chip", type: "button", "data-tag": tag, onClick: () => {
               state.tag = state.tag === tag ? "" : tag;
-              refresh();
+              refresh({ animate: true });
             } }, tag),
           ),
         );
@@ -257,7 +257,7 @@ export function listView(kind) {
     }
 
     // Shows what is already saved right away and then checks with the server in the background
-    async function refresh() {
+    async function refresh({ animate = false } = {}) {
       const mine = ++requestId;
       const query = { q: state.q, tag: state.tag };
       paintChips();
@@ -265,7 +265,7 @@ export function listView(kind) {
       const saved = config.peek(query);
       const usable = Boolean(saved) && (saved.recipes.length > 0 || !saved.provisional);
       if (usable) {
-        if (signature(saved) !== drawn) draw(saved, { animate: false });
+        if (signature(saved) !== drawn) draw(saved, { animate });
         grid.classList.remove("is-loading");
       } else if (!drawn) {
         grid.replaceChildren(...skeletons(kind));
